@@ -1,3 +1,4 @@
+[![CI/CD](https://github.com/Zeyyc/devops-projet/actions/workflows/ci-cd.yml/badge.svg)](https://github.com/Zeyyc/devops-projet/actions/workflows/ci-cd.yml)
 # devops-projet
 
 API de gestion de tâches (Node.js, Express) fournie pour le projet DevOps en binôme.
