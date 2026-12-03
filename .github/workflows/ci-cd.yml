@@ -81,14 +81,19 @@ jobs:
         run: |
           for i in $(seq 1 10); do
             if curl -fsS "http://localhost:$APP_PORT/health" && curl -fsS "http://localhost:$APP_PORT/" | grep -q "$GITHUB_SHA"; then
-              echo "Version $GITHUB_SHA en ligne (staging)"
-              exit 0
+              break
             fi
             echo "Pas encore prêt, nouvel essai dans 3 s ($i/10)"
             sleep 3
           done
-          cat "$APP_DIR/app.log"
-          exit 1
+          curl -fsS "http://localhost:$APP_PORT/health" > /dev/null
+          curl -fsS "http://localhost:$APP_PORT/" | grep -q "$GITHUB_SHA"
+          code=$(curl -s -o /tmp/m6_post.json -w "%{http_code}" -X POST "http://localhost:$APP_PORT/tasks" \
+            -H "Content-Type: application/json" \
+            -d '{"title":"Smoke test M6"}')
+          test "$code" -eq 201
+          curl -fsS "http://localhost:$APP_PORT/tasks/1" | grep -q "Smoke test M6"
+          echo "Test de fumée fonctionnel OK sur staging (port $APP_PORT)"
 
   deploy-production:
     needs: deploy-staging
