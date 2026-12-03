@@ -17,14 +17,18 @@ concurrency:
 jobs:
   ci:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node-version: [22, 24]
     steps:
       - name: Recup le code
         uses: actions/checkout@v5
 
-      - name: Installer Node.js
+      - name: Installer Node.js ${{ matrix.node-version }}
         uses: actions/setup-node@v5
         with:
-          node-version: 24
+          node-version: ${{ matrix.node-version }}
           cache: npm
 
       - name: Installer les dependances
@@ -36,12 +40,15 @@ jobs:
       - name: Lancement des TU
         run: npm test
 
+      # M3 : seul le job Node 24 construit et publie l'artefact
       - name: Construire le package de deploiement
+        if: matrix.node-version == 24
         run: |
           npm ci --omit=dev
           zip -r app.zip src package.json package-lock.json node_modules
 
       - name: Publier l'artefact
+        if: matrix.node-version == 24
         uses: actions/upload-artifact@v4
         with:
           name: app
