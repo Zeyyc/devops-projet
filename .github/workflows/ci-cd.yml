@@ -1,56 +1,125 @@
 name: CI/CD
 
 on:
-    push:
-        branches: [main]
-    pull_request:
-        branches: [main]
-    workflow_dispatch:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
 
 permissions:
-    contents: read
+  contents: read
 
 concurrency:
-    group: ${{ github.workflow }}-${{github.ref}}
-    cancel-in-progress : ${{github.event_name == 'pull_request'}}
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-    ci:
-        runs-on : ubuntu-latest
-        strategy:
-            fail-fast: false
-            matrix:
-                node-version: [22, 24]
-        steps:
-            -   name : Recup le code
-                uses: actions/checkout@v5
+  ci:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node-version: [22, 24]
+    steps:
+      - name: Recup le code
+        uses: actions/checkout@v5
 
-            -   name: Installer Node.js ${{ matrix.node-version }}
-                uses: actions/setup-node@v5
-                with:
-                    node-version: ${{ matrix.node-version }}
-                    cache : npm
+      - name: Installer Node.js ${{ matrix.node-version }}
+        uses: actions/setup-node@v5
+        with:
+          node-version: ${{ matrix.node-version }}
+          cache: npm
 
-            -   name: Installer les dependances
-                run: npm ci
+      - name: Installer les dependances
+        run: npm ci
 
-            -   name: Lancement du Lint
-                run : npm run lint
+      - name: Lancement du Lint
+        run: npm run lint
 
-            -   name: Lancement des TU
-                run: npm test
+      - name: Lancement des TU
+        run: npm test
 
-            # M3 : seul le job Node 24 construit et publie l'artefact
-            -   name: Construire le package de deploiement
-                if: matrix.node-version == 24
-                run: |
-                    npm ci --omit=dev
-                    zip -r app.zip src package.json package-lock.json node_modules
+      # M3 : seul le job Node 24 construit et publie l'artefact
+      - name: Construire le package de deploiement
+        if: matrix.node-version == 24
+        run: |
+          npm ci --omit=dev
+          zip -r app.zip src package.json package-lock.json node_modules
 
-            -   name: Publier l'artefact
-                if: matrix.node-version == 24
-                uses: actions/upload-artifact@v4
-                with:
-                    name: app
-                    path: app.zip
-                    retention-days: 7
+      - name: Publier l'artefact
+        if: matrix.node-version == 24
+        uses: actions/upload-artifact@v4
+        with:
+          name: app
+          path: app.zip
+          retention-days: 7
+
+  deploy-staging:
+    needs: ci
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: self-hosted
+    environment: staging
+    env:
+      APP_DIR: /tmp/devops-projet/staging
+      APP_PORT: 3001
+    steps:
+      - name: Télécharger l'artefact
+        uses: actions/download-artifact@v4
+        with:
+          name: app
+
+      - name: Déployer
+        run: |
+          pkill -f "$APP_DIR/src/server.js" || true
+          rm -rf "$APP_DIR" && mkdir -p "$APP_DIR"
+          unzip -q app.zip -d "$APP_DIR"
+          RUNNER_TRACKING_ID="" PORT=$APP_PORT APP_VERSION=$GITHUB_SHA \
+            nohup node "$APP_DIR/src/server.js" > "$APP_DIR/app.log" 2>&1 < /dev/null &
+
+      - name: Test de fumée
+        run: |
+          for i in $(seq 1 10); do
+            if curl -fsS "http://localhost:$APP_PORT/health" && curl -fsS "http://localhost:$APP_PORT/" | grep -q "$GITHUB_SHA"; then
+              echo "Version $GITHUB_SHA en ligne (staging)"
+              exit 0
+            fi
+            echo "Pas encore prêt, nouvel essai dans 3 s ($i/10)"
+            sleep 3
+          done
+          cat "$APP_DIR/app.log"
+          exit 1
+
+  deploy-production:
+    needs: deploy-staging
+    runs-on: self-hosted
+    environment: production
+    env:
+      APP_DIR: /tmp/devops-projet/production
+      APP_PORT: 3002
+    steps:
+      - name: Télécharger l'artefact
+        uses: actions/download-artifact@v4
+        with:
+          name: app
+
+      - name: Déployer
+        run: |
+          pkill -f "$APP_DIR/src/server.js" || true
+          rm -rf "$APP_DIR" && mkdir -p "$APP_DIR"
+          unzip -q app.zip -d "$APP_DIR"
+          RUNNER_TRACKING_ID="" PORT=$APP_PORT APP_VERSION=$GITHUB_SHA \
+            nohup node "$APP_DIR/src/server.js" > "$APP_DIR/app.log" 2>&1 < /dev/null &
+
+      - name: Test de fumée
+        run: |
+          for i in $(seq 1 10); do
+            if curl -fsS "http://localhost:$APP_PORT/health" && curl -fsS "http://localhost:$APP_PORT/" | grep -q "$GITHUB_SHA"; then
+              echo "Version $GITHUB_SHA en ligne (production)"
+              exit 0
+            fi
+            echo "Pas encore prêt, nouvel essai dans 3 s ($i/10)"
+            sleep 3
+          done
+          cat "$APP_DIR/app.log"
+          exit 1
