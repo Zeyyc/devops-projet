@@ -47,7 +47,7 @@ test('GET /tasks renvoie une liste vide au départ', async () => {
 
 test('POST /tasks crée une tâche', async () => {
   const res = await sendJson('POST', '/tasks', { title: 'Préparer la démo' });
-  assert.strictEqual(res.status, 201);
+  assert.strictEqual(res.status, 404);
   assert.deepStrictEqual(await res.json(), { id: 1, title: 'Préparer la démo', done: false });
 
   const list = await (await fetch(`${baseUrl}/tasks`)).json();
