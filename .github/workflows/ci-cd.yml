@@ -96,6 +96,9 @@ jobs:
             -d '{"title":"Smoke test M6"}')
           test "$code" -eq 201
           curl -fsS "http://localhost:$APP_PORT/tasks/1" | grep -q "Smoke test M6"
+          curl -fsSI "http://localhost:$APP_PORT/health" \
+            | grep -qi '^x-content-type-options: nosniff' \
+            || { echo "En-têtes de sécurité absents"; exit 1; }
           echo "Test de fumée fonctionnel OK sur staging (port $APP_PORT)"
 
   deploy-production:
@@ -123,6 +126,9 @@ jobs:
         run: |
           for i in $(seq 1 10); do
             if curl -fsS "http://localhost:$APP_PORT/health" && curl -fsS "http://localhost:$APP_PORT/" | grep -q "$GITHUB_SHA"; then
+              curl -fsSI "http://localhost:$APP_PORT/health" \
+                | grep -qi '^x-content-type-options: nosniff' \
+                || { echo "En-têtes de sécurité absents"; exit 1; }
               echo "Version $GITHUB_SHA en ligne (production)"
               exit 0
             fi
