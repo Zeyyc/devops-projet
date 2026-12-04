@@ -21,6 +21,7 @@ jobs:
         uses: actions/checkout@v5
         with:
           ref: ${{ inputs.version }}
+          persist-credentials: false
 
       - name: Retenir le commit de la release
         id: commit
