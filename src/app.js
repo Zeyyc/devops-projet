@@ -75,13 +75,23 @@ app.get('/stats', (req, res) => {
   const done = all.filter((task) => task.done).length;
   res.json({ total: all.length, done, todo: all.length - done });
 });
-// Diagnostic réseau pour l'équipe d'exploitation
+// Diagnostic réseau pour l'équipe d'exploitation (corrigé)
+const HOSTNAME = /^[a-zA-Z0-9][a-zA-Z0-9.-]{0,252}$/;
 app.get('/admin/ping', (req, res) => {
-  exec(`ping -c 1 ${req.query.host}`, (error, stdout) => {
+  const host = req.query.host;
+  if (typeof host !== 'string' || !HOSTNAME.test(host)) {
+    return res.status(400).json({ error: 'Nom d\'hôte invalide.' });
+  }
+  const args = ['-c', '1', host];
+  return execFile('ping', args, { timeout: 5000 }, (error, stdout) => {
     if (error) {
       return res.status(500).json({ error: 'Ping impossible.' });
     }
     return res.json({ result: stdout });
   });
-}); 
-module.exports = app;
+});
+test('GET /admin/ping refuse un nom d\'hôte dangereux', async () => {
+  const host = encodeURIComponent('127.0.0.1;whoami');
+  const res = await fetch(`${baseUrl}/admin/ping?host=${host}`);
+  assert.strictEqual(res.status, 400);
+});
