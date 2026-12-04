@@ -34,6 +34,9 @@ jobs:
       - name: Installer les dependances
         run: npm ci
 
+      - name: Audit des dépendances
+        run: npm audit --audit-level=high
+        
       - name: Lancement du Lint
         run: npm run lint
 
