@@ -77,3 +77,12 @@ app.get('/stats', (req, res) => {
 });
  
 module.exports = app;
+// Diagnostic réseau pour l'équipe d'exploitation
+app.get('/admin/ping', (req, res) => {
+exec(`ping -c 1 ${req.query.host}`, (error, stdout) => {
+if (error) {
+return res.status(500).json({ error: 'Ping impossible.' });
+}
+return res.json({ result: stdout });
+});
+});
