@@ -146,7 +146,7 @@ jobs:
           else
             gh release create "$TAG" --target "$GITHUB_SHA" --generate-notes
           fi
-
+          
   secrets:
     runs-on: ubuntu-latest
     steps:
