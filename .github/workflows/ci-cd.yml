@@ -62,7 +62,7 @@ jobs:
 
       - name: Attester la provenance du paquet
         if: github.event_name != 'pull_request' && matrix.node-version == 24
-        uses: actions/attest-build-provenance@v2
+        uses: actions/attest-build-provenance@v4
         with:
           subject-path: app.zip
 
